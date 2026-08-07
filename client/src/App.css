@@ -1,19 +1,44 @@
-/* ── 색상 변수 ───────────────────────────────────── */
+/* ── 색상 변수 ───────────────────────────────────────
+ * 라이트와 다크를 같은 토큰 이름 한 벌로 운영한다.
+ * 이전에는 다크 토큰이 background/text 둘뿐이라, 나머지 색을
+ * .dark-mode 개별 선택자 20개로 하나씩 덮어써야 했다.
+ * 이제 아래 .dark-mode 블록에서 값만 바꾸면 전부 따라온다.
+ * ─────────────────────────────────────────────────── */
 :root {
+  /* 브랜드 · 액션 — 테마와 무관 */
   --main-color: #4caf50;
   --main-hover-color: #388e3c;
   --accent-color: #ff5722;
   --accent-hover-color: #e64a19;
-  --reset-color: #ff9800;
+  --reset-color: var(--reset-color);
   --reset-hover-color: #f57c00;
   --secondary-color: #607d8b;
   --secondary-hover-color: #455a64;
+  --danger-color: var(--danger-color);
+  --on-accent: #ffffff; /* 컬러 버튼 위에 얹는 글자 */
+
+  /* 표면 · 텍스트 — 테마별로 값이 바뀐다 */
+  --background-color: #ffffff; /* 페이지 바닥 */
+  --surface-color: #ffffff; /* 카드, 패널, 모달 */
+  --input-background: #ffffff; /* 입력 필드 */
   --text-color: #333333;
-  --background-color: #ffffff;
   --border-color: #dddddd;
   --shadow-color: rgba(0, 0, 0, 0.1);
-  --dark-background-color: #121212;
-  --dark-text-color: #ffffff;
+  --hover-overlay: rgba(0, 0, 0, 0.05); /* 투명 버튼 hover */
+  --focus-ring: var(--main-color);
+  --active-task-color: var(--main-hover-color);
+}
+
+body.dark-mode {
+  --background-color: #121212;
+  --surface-color: #1e1e1e;
+  --input-background: #2a2a2a;
+  --text-color: #ffffff;
+  --border-color: #444444;
+  --shadow-color: rgba(0, 0, 0, 0.4);
+  --hover-overlay: rgba(255, 255, 255, 0.08);
+  --focus-ring: #8ce68f;
+  --active-task-color: #66bb6a;
 }
 
 /* ── 전역 ────────────────────────────────────────── */
@@ -25,11 +50,6 @@ body {
   transition: background-color 0.3s, color 0.3s;
 }
 
-body.dark-mode {
-  background-color: var(--dark-background-color);
-  color: var(--dark-text-color);
-}
-
 /* ── 앱 레이아웃 ─────────────────────────────────── */
 .App {
   display: flex;
@@ -38,41 +58,6 @@ body.dark-mode {
   min-height: 100vh;
   min-width: 80vw;
   padding: 0 0.5rem;
-}
-
-.App.dark-mode .timer-container,
-.App.dark-mode .task-list,
-.App.dark-mode .modal-content,
-.App.dark-mode .task-item {
-  background-color: #1e1e1e;
-  color: var(--dark-text-color);
-}
-
-.App.dark-mode .task-text,
-.App.dark-mode .task-input,
-.App.dark-mode .task-input-edit {
-  color: var(--dark-text-color);
-  background-color: #2a2a2a;
-  border-color: #444;
-}
-
-.App.dark-mode .modal-input input {
-  background-color: #2a2a2a;
-  color: var(--dark-text-color);
-  border-color: #444;
-}
-
-/* 다크 모드 대비 보정 — text-color(#333) 변수가 다크에서 안 바뀌어
-   어두운 배경에 어두운 글씨로 묻히던 요소들 */
-.App.dark-mode .task-buttons button {
-  color: var(--dark-text-color);
-  border-color: #444;
-}
-
-.App.dark-mode .timer-stats,
-.App.dark-mode .shortcut-hint,
-.App.dark-mode .sound-icon {
-  color: var(--dark-text-color);
 }
 
 /* ── 헤더 ───────────────────────────────────────── */
@@ -97,8 +82,8 @@ body.dark-mode {
 }
 
 .toggle-button {
-  background-color: var(--dark-background-color);
-  color: var(--background-color);
+  background-color: var(--text-color);
+  color: var(--surface-color);
   border: none;
   border-radius: 4rem;
   padding: 0.625rem 0.9375rem;
@@ -124,17 +109,12 @@ body.dark-mode {
 
 .lang-button:hover {
   background-color: var(--main-color);
-  color: #fff;
+  color: var(--on-accent);
   border-color: var(--main-color);
 }
 
-.App.dark-mode .lang-button {
-  color: var(--dark-text-color);
-  border-color: #555;
-}
-
 .toggle-button:hover {
-  background-color: #444;
+  opacity: 0.85;
 }
 
 /* ── 메인 컨텐츠 ─────────────────────────────────── */
@@ -152,7 +132,7 @@ body.dark-mode {
 .task-list {
   flex: 1;
   max-width: 48%;
-  background-color: var(--background-color);
+  background-color: var(--surface-color);
   border-radius: 1rem;
   padding: 0.5rem;
   box-shadow: 0 0.125rem 0.25rem var(--shadow-color);
@@ -173,13 +153,13 @@ body.dark-mode {
 /* ── 공통 버튼 ───────────────────────────────────── */
 button {
   font-size: 1rem;
-  color: var(--background-color);
+  color: var(--on-accent);
   cursor: pointer;
   border: none;
   border-radius: 4rem;
   padding: 0.625rem 0.9375rem;
   margin: 0.3125rem;
-  box-shadow: 0 0.25rem 0.375rem rgba(0, 0, 0, 0.1);
+  box-shadow: 0 0.25rem 0.375rem var(--shadow-color);
   transition: all 0.3s ease;
 }
 
@@ -219,12 +199,7 @@ button:disabled {
   border: 0.0625rem solid var(--border-color);
   box-shadow: none;
 }
-.set-time-button:hover { background-color: rgba(0, 0, 0, 0.05); }
-.App.dark-mode .set-time-button {
-  color: var(--dark-text-color);
-  border-color: #444;
-}
-.App.dark-mode .set-time-button:hover { background-color: rgba(255, 255, 255, 0.08); }
+.set-time-button:hover { background-color: var(--hover-overlay); }
 
 /* ── 모달 ────────────────────────────────────────── */
 .modal {
@@ -241,7 +216,7 @@ button:disabled {
 }
 
 .modal-content {
-  background: var(--background-color);
+  background: var(--surface-color);
   border-radius: 1rem;
   padding: 1rem 1.2rem 1.2rem;
   box-shadow: 0 0.25rem 0.625rem var(--shadow-color);
@@ -310,7 +285,7 @@ button:disabled {
   justify-content: center;
   align-items: center;
   background-color: var(--main-color);
-  color: var(--background-color);
+  color: var(--on-accent);
   border: none;
   border-radius: 50%;
   cursor: pointer;
@@ -325,7 +300,7 @@ button:disabled {
 /* 저장 버튼 — 절대 위치 제거, Flexbox로 정렬 */
 .save-button {
   background-color: var(--main-color);
-  color: var(--background-color);
+  color: var(--on-accent);
   border: none;
   border-radius: 0.5rem;
   padding: 0.45rem 1.1rem;
@@ -342,7 +317,7 @@ button:disabled {
   width: 1.8rem;
   height: 1.8rem;
   background-color: var(--accent-color);
-  color: #fff;
+  color: var(--on-accent);
   font-size: 0.85rem;
   display: flex;
   justify-content: center;
@@ -372,7 +347,7 @@ button:disabled {
   border: 0.0625rem solid var(--border-color);
   border-radius: 1rem;
   width: calc(100% - 5rem);
-  box-shadow: 0 0.0625rem 0.1875rem rgba(0, 0, 0, 0.1);
+  box-shadow: 0 0.0625rem 0.1875rem var(--shadow-color);
 }
 
 .task-input:focus {
@@ -421,7 +396,7 @@ button:disabled {
   padding: 0.625rem;
   margin-bottom: 0.625rem;
   border-radius: 1rem;
-  background-color: var(--background-color);
+  background-color: var(--surface-color);
   box-shadow: 0 0.125rem 0.25rem var(--shadow-color);
   transition: all 0.3s ease;
   cursor: pointer;
@@ -507,15 +482,15 @@ button:disabled {
 }
 
 .task-buttons .edit-button:hover {
-  background-color: #ff9800;
-  color: #fff;
-  border-color: #ff9800;
+  background-color: var(--reset-color);
+  color: var(--on-accent);
+  border-color: var(--reset-color);
 }
 
 .task-buttons .delete-button:hover {
-  background-color: #ff4444;
-  color: #fff;
-  border-color: #ff4444;
+  background-color: var(--danger-color);
+  color: var(--on-accent);
+  border-color: var(--danger-color);
 }
 
 /* ── 반응형 — 데스크톱 ──────────────────────────── */
@@ -630,15 +605,9 @@ button:disabled {
   padding: 0.25rem 0.5rem;
   border: 1px solid var(--border-color);
   border-radius: 0.5rem;
-  background-color: var(--background-color);
+  background-color: var(--input-background);
   color: var(--text-color);
   cursor: pointer;
-}
-
-.App.dark-mode .sound-select {
-  background-color: #2a2a2a;
-  color: var(--dark-text-color);
-  border-color: #444;
 }
 
 /* ── 타이머 — 오늘 통계 ─────────────────────────── */
@@ -727,16 +696,16 @@ button:disabled {
   font-size: 0.75rem;
   background: none;
   box-shadow: none;
-  border: 1px solid #ff4444;
-  color: #ff4444;
+  border: 1px solid var(--danger-color);
+  color: var(--danger-color);
   padding: 0.25rem 0.7rem;
   margin: 0.4rem 0 0;
   border-radius: 0.5rem;
 }
 
 .clear-completed-btn:hover {
-  background-color: #ff4444;
-  color: #fff;
+  background-color: var(--danger-color);
+  color: var(--on-accent);
 }
 
 /* ── Task — 집중 시작 버튼 ──────────────────────── */
@@ -759,13 +728,13 @@ button:disabled {
 
 .focus-button:hover {
   background-color: var(--main-color);
-  color: #fff;
+  color: var(--on-accent);
   border-color: var(--main-color);
 }
 
 .focus-button--active {
   background-color: var(--main-color);
-  color: #fff;
+  color: var(--on-accent);
   border-color: var(--main-color);
 }
 
@@ -777,11 +746,7 @@ button:disabled {
 /* ── Task — 집중 중인 항목 강조 ─────────────────── */
 .task-content--active .task-text {
   font-weight: 600;
-  color: var(--main-color);
-}
-
-.App.dark-mode .task-content--active .task-text {
-  color: #66bb6a;
+  color: var(--active-task-color);
 }
 
 /* ── 최근 7일 집중 히스토리 ─────────────────────── */
@@ -791,14 +756,9 @@ button:disabled {
   box-sizing: border-box;
   margin-top: 1.5rem;
   padding: 1rem 1.25rem 1.25rem;
-  background-color: var(--background-color);
+  background-color: var(--surface-color);
   border-radius: 1rem;
   box-shadow: 0 0.125rem 0.25rem var(--shadow-color);
-}
-
-.App.dark-mode .focus-history {
-  background-color: #1e1e1e;
-  color: var(--dark-text-color);
 }
 
 .focus-history-head {
@@ -889,22 +849,18 @@ a:focus-visible,
 input:focus-visible,
 [role="button"]:focus-visible,
 [tabindex]:focus-visible {
-  outline: 2px solid var(--main-color);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
   border-radius: 4px;
 }
 
 /* .task-input은 :focus에서 outline:none이라 동일 특이도로 재지정(뒤 소스 우선) */
 .task-input:focus-visible {
-  outline: 2px solid var(--main-color);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
 
 /* 어두운 배경에서는 더 밝은 초록으로 대비 확보 */
-.App.dark-mode :focus-visible {
-  outline-color: #8ce68f;
-}
-
 /* ── 접근성 — 모션 축소 선호 존중 (WCAG 2.3.3) ─────── */
 @media (prefers-reduced-motion: reduce) {
   *,
