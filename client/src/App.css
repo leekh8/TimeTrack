@@ -10,11 +10,11 @@
   --main-hover-color: #388e3c;
   --accent-color: #ff5722;
   --accent-hover-color: #e64a19;
-  --reset-color: var(--reset-color);
+  --reset-color: #ff9800;
   --reset-hover-color: #f57c00;
   --secondary-color: #607d8b;
   --secondary-hover-color: #455a64;
-  --danger-color: var(--danger-color);
+  --danger-color: #f44336;
   --on-accent: #ffffff; /* 컬러 버튼 위에 얹는 글자 */
 
   /* 표면 · 텍스트 — 테마별로 값이 바뀐다 */
@@ -348,6 +348,9 @@ button:disabled {
   border-radius: 1rem;
   width: calc(100% - 5rem);
   box-shadow: 0 0.0625rem 0.1875rem var(--shadow-color);
+  /* 지정하지 않으면 브라우저 기본 흰색이라 다크에서 입력창만 튄다 */
+  background-color: var(--input-background);
+  color: var(--text-color);
 }
 
 .task-input:focus {
@@ -362,6 +365,8 @@ button:disabled {
   width: 100%;
   border-radius: 0.25rem;
   font-size: 0.95rem;
+  background-color: var(--input-background);
+  color: var(--text-color);
 }
 
 .task-progress {
