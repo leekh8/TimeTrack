@@ -5,17 +5,31 @@ import { CircularProgressbar, buildStyles } from "react-circular-progressbar";
 import "react-circular-progressbar/dist/styles.css";
 import "../App.css";
 import { useAppContext } from "../context/AppContext";
+import { LIMITS, clampInt, sanitizeSettings, sanitizeSoundMode } from "../utils/settings";
 
 // ── 상수 ─────────────────────────────────────────────
-const DEFAULTS = { focusTime: 25, breakTime: 5, repeatCycles: 1 };
-
 const loadSettings = () => {
   try {
     const saved = localStorage.getItem("timetrack-settings");
-    return saved ? { ...DEFAULTS, ...JSON.parse(saved) } : DEFAULTS;
+    return sanitizeSettings(saved ? JSON.parse(saved) : null);
   } catch {
-    return DEFAULTS;
+    return sanitizeSettings(null);
   }
+};
+
+const loadSoundMode = () => {
+  try {
+    return sanitizeSoundMode(localStorage.getItem("timetrack-sound"));
+  } catch {
+    return "off";
+  }
+};
+
+// 저장 공간 초과, 사생활 보호 모드에서 setItem 이 던져도 타이머는 계속 돈다.
+const safeSetItem = (key, value) => {
+  try {
+    localStorage.setItem(key, value);
+  } catch {}
 };
 
 // ── 오디오 유틸 ───────────────────────────────────────
@@ -32,6 +46,10 @@ const playBeep = () => {
   gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.6);
   osc.start(ctx.currentTime);
   osc.stop(ctx.currentTime + 0.6);
+  // 비프음마다 AudioContext 를 새로 만들고 닫지 않아, 사이클이 쌓이면 브라우저 한도에 걸렸다.
+  osc.onended = () => {
+    try { ctx.close(); } catch {}
+  };
 };
 
 const buildNoiseBuffer = (audioCtx, type) => {
@@ -65,6 +83,28 @@ const sendNotif = (title, body) => {
   }
 };
 
+// ── 숫자 입력칸 ──────────────────────────────────────
+// 입력 중에는 글자를 그대로 두고(빈 칸 허용), 숫자가 되면 범위로 잘라 반영한다.
+// 칸을 벗어나면 실제 값으로 다시 맞춘다.
+const NumberField = ({ value, limitKey, onCommit }) => {
+  const { min, max } = LIMITS[limitKey];
+  const [text, setText] = useState(String(value));
+  useEffect(() => setText(String(value)), [value]);
+  return (
+    <input
+      type="number"
+      value={text}
+      min={min}
+      max={max}
+      onChange={(e) => {
+        setText(e.target.value);
+        if (e.target.value.trim() !== "") onCommit(clampInt(e.target.value, min, max, value));
+      }}
+      onBlur={() => setText(String(value))}
+    />
+  );
+};
+
 // ─────────────────────────────────────────────────────
 const Timer = () => {
   const {
@@ -88,9 +128,7 @@ const Timer = () => {
   const [isBreak, setIsBreak]           = useState(false);
   const [currentCycle, setCurrentCycle] = useState(0);
   const [isModalOpen, setIsModalOpen]   = useState(false);
-  const [soundMode, setSoundMode]       = useState(
-    () => localStorage.getItem("timetrack-sound") || "off"
-  );
+  const [soundMode, setSoundMode]       = useState(loadSoundMode);
   // 카운트다운 구간을 새로 무장(re-arm)하기 위한 세대 카운터 — 실행 중 재시작에도 마감시각 재설정
   const [genId, setGenId] = useState(0);
 
@@ -102,6 +140,10 @@ const Timer = () => {
   const timeRef = useRef(time);
   timeRef.current = time;
   const endAtRef = useRef(null);
+
+  // 이번 실행에 쓰는 설정. 실행 중에 설정을 바꿔도 통계, 반복 판정, 진행률은 시작할 때 값으로 계산한다.
+  // (예전에는 25분으로 시작해 도중에 60분으로 바꾸면 60분이 기록됐고, 반복을 줄여도 사이클이 더 돌았다)
+  const runRef = useRef(null);
 
   const audioCtxRef    = useRef(null);
   const noiseSourceRef = useRef(null);
@@ -121,7 +163,8 @@ const Timer = () => {
   // ── 타이머 제어 함수 ─────────────────────────────────
   const startTimer = useCallback(() => {
     requestNotifPermission();
-    const { focusTime: ft } = stateRef.current;
+    const { focusTime: ft, breakTime: bt, repeatCycles: rc } = stateRef.current;
+    runRef.current = { focusTime: ft, breakTime: bt, repeatCycles: rc };
     setTime(ft * 60);
     setIsBreak(false);
     setCurrentCycle(0);
@@ -138,6 +181,7 @@ const Timer = () => {
   const resetTimer = useCallback(() => {
     stopNoise();
     const { focusTime: ft } = stateRef.current;
+    runRef.current = null;
     setIsActive(false);
     setIsPaused(false);
     setIsBreak(false);
@@ -158,11 +202,11 @@ const Timer = () => {
 
   // ── localStorage 저장 ────────────────────────────────
   useEffect(() => {
-    localStorage.setItem("timetrack-settings", JSON.stringify({ focusTime, breakTime, repeatCycles }));
+    safeSetItem("timetrack-settings", JSON.stringify({ focusTime, breakTime, repeatCycles }));
   }, [focusTime, breakTime, repeatCycles]);
 
   useEffect(() => {
-    localStorage.setItem("timetrack-sound", soundMode);
+    safeSetItem("timetrack-sound", soundMode);
   }, [soundMode]);
 
   // ── 비활성 상태에서 설정 변경 → 표시 시간 즉시 반영 ──
@@ -220,8 +264,8 @@ const Timer = () => {
   useEffect(() => {
     if (!isActive || time !== 0) return;
 
-    const { isBreak: br, focusTime: ft, breakTime: bt, currentCycle: cc, repeatCycles: rc } =
-      stateRef.current;
+    const { isBreak: br, currentCycle: cc } = stateRef.current;
+    const { focusTime: ft, breakTime: bt, repeatCycles: rc } = runRef.current || stateRef.current;
 
     playBeep();
 
@@ -239,7 +283,8 @@ const Timer = () => {
       setIsPaused(false);
       setIsBreak(false);
       setCurrentCycle(0);
-      setTime(ft * 60);
+      setTime(stateRef.current.focusTime * 60); // 다음 실행은 지금 설정으로
+      runRef.current = null;
       setActiveTask(null);
     } else {
       // 집중 종료 → 휴식 시작
@@ -306,13 +351,15 @@ const Timer = () => {
     if (e.target.classList.contains("modal")) closeModal();
   };
 
-  const adjustValue = (setter, value, delta, min, max) => {
-    const next = value + delta;
-    if (next >= min && next <= max) setter(next);
+  // +/- 버튼. 직접 입력과 같은 범위(LIMITS)로 자른다(예전에는 버튼 최솟값이 5라 6분에서 줄일 수 없었다).
+  const adjustValue = (setter, value, delta, key) => {
+    const { min, max } = LIMITS[key];
+    setter(clampInt(value + delta, min, max, value));
   };
 
   // ── 렌더 계산 ────────────────────────────────────────
-  const totalTime  = isBreak ? breakTime * 60 : focusTime * 60;
+  const run        = (isActive && runRef.current) || { focusTime, breakTime, repeatCycles };
+  const totalTime  = isBreak ? run.breakTime * 60 : run.focusTime * 60;
   const percentage = totalTime > 0 ? ((totalTime - time) / totalTime) * 100 : 0;
   const formatMins = (mins) =>
     mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins}m`;
@@ -338,8 +385,8 @@ const Timer = () => {
       {isActive && (
         <p className="timer-status">
           {isBreak
-            ? t("timer.statusBreak", { current: currentCycle, total: repeatCycles })
-            : t("timer.statusFocus", { current: currentCycle + 1, total: repeatCycles })}
+            ? t("timer.statusBreak", { current: currentCycle, total: run.repeatCycles })
+            : t("timer.statusFocus", { current: currentCycle + 1, total: run.repeatCycles })}
         </p>
       )}
 
@@ -389,27 +436,27 @@ const Timer = () => {
             <div className="modal-input">
               <label><FaClock style={{ marginRight: "5px" }} />{t("timer.focusMinutes")}</label>
               <div className="input-with-buttons">
-                <button className="adjust-button" onClick={() => adjustValue(setFocusTime, focusTime, -5, 5, 60)}>-</button>
-                <input type="number" value={focusTime} onChange={(e) => setFocusTime(Number(e.target.value))} min="1" max="60" />
-                <button className="adjust-button" onClick={() => adjustValue(setFocusTime, focusTime,  5, 5, 60)}>+</button>
+                <button className="adjust-button" onClick={() => adjustValue(setFocusTime, focusTime, -5, "focusTime")}>-</button>
+                <NumberField value={focusTime} limitKey="focusTime" onCommit={setFocusTime} />
+                <button className="adjust-button" onClick={() => adjustValue(setFocusTime, focusTime,  5, "focusTime")}>+</button>
               </div>
             </div>
 
             <div className="modal-input">
               <label><FaBed style={{ marginRight: "5px" }} />{t("timer.breakMinutes")}</label>
               <div className="input-with-buttons">
-                <button className="adjust-button" onClick={() => adjustValue(setBreakTime, breakTime, -5, 5, 30)}>-</button>
-                <input type="number" value={breakTime} onChange={(e) => setBreakTime(Number(e.target.value))} min="1" max="30" />
-                <button className="adjust-button" onClick={() => adjustValue(setBreakTime, breakTime,  5, 5, 30)}>+</button>
+                <button className="adjust-button" onClick={() => adjustValue(setBreakTime, breakTime, -5, "breakTime")}>-</button>
+                <NumberField value={breakTime} limitKey="breakTime" onCommit={setBreakTime} />
+                <button className="adjust-button" onClick={() => adjustValue(setBreakTime, breakTime,  5, "breakTime")}>+</button>
               </div>
             </div>
 
             <div className="modal-input">
               <label><FaRecycle style={{ marginRight: "5px" }} />{t("timer.repeatCount")}</label>
               <div className="input-with-buttons">
-                <button className="adjust-button" onClick={() => adjustValue(setRepeatCycles, repeatCycles, -1, 1, 10)}>-</button>
-                <input type="number" value={repeatCycles} onChange={(e) => setRepeatCycles(Number(e.target.value))} min="1" max="10" />
-                <button className="adjust-button" onClick={() => adjustValue(setRepeatCycles, repeatCycles,  1, 1, 10)}>+</button>
+                <button className="adjust-button" onClick={() => adjustValue(setRepeatCycles, repeatCycles, -1, "repeatCycles")}>-</button>
+                <NumberField value={repeatCycles} limitKey="repeatCycles" onCommit={setRepeatCycles} />
+                <button className="adjust-button" onClick={() => adjustValue(setRepeatCycles, repeatCycles,  1, "repeatCycles")}>+</button>
               </div>
             </div>
 
