@@ -55,3 +55,21 @@ export function applyFocusCycle(rawStats, focusMinutes, today = new Date(), rete
   // "YYYY-MM-DD" 문자열은 사전순 == 날짜순이라 문자열 비교로 시간대 이슈 없이 안전
   return stats.filter((s) => s.date >= cutoffKey);
 }
+
+// localStorage 에서 읽은 통계를 정리한다. [null] 이나 문자열 숫자("25")가 들어 있으면
+// s.date 에서 화면 전체가 멈추거나, 25 + "25" 가 "2525" 로 이어 붙었다.
+const DATE_KEY = /^\d{4}-\d{2}-\d{2}$/;
+const toCount = (v) => {
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
+  return Number.isFinite(n) && n >= 0 ? Math.round(n) : 0;
+};
+
+export function sanitizeStats(raw) {
+  if (!Array.isArray(raw)) return [];
+  const byDate = new Map();
+  for (const s of raw) {
+    if (!s || typeof s !== "object" || typeof s.date !== "string" || !DATE_KEY.test(s.date)) continue;
+    byDate.set(s.date, { date: s.date, focusMinutes: toCount(s.focusMinutes), cycles: toCount(s.cycles) });
+  }
+  return [...byDate.values()];
+}

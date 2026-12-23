@@ -31,3 +31,24 @@ export const reorderActiveTasks = (tasks, sourceIndex, destIndex) => {
   active.splice(destIndex, 0, moved);
   return [...active, ...completed];
 };
+
+/**
+ * localStorage 에서 읽은 값을 할 일 배열로 정리한다.
+ * 배열이 아니거나(예: {} 로 덮어쓴 경우) 항목 모양이 틀리면 화면 전체가 filter/map 에서 멈췄다.
+ * 모양이 맞는 항목만 남기고, id 가 겹치면 새로 매긴다.
+ */
+export const sanitizeTasks = (raw) => {
+  if (!Array.isArray(raw)) return [];
+  const seen = new Set();
+  const out = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object" || typeof item.text !== "string") continue;
+    const text = item.text.trim();
+    if (!text) continue;
+    let id = typeof item.id === "string" || typeof item.id === "number" ? String(item.id) : "";
+    if (!id || seen.has(id)) id = makeTaskId();
+    seen.add(id);
+    out.push({ id, text, completed: item.completed === true });
+  }
+  return out;
+};
