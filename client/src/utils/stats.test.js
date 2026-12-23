@@ -1,4 +1,4 @@
-import { getDayKey, getDayStats, buildRecentSeries, applyFocusCycle } from "./stats";
+import { getDayKey, getDayStats, buildRecentSeries, applyFocusCycle, sanitizeStats } from "./stats";
 
 describe("getDayKey", () => {
   test("로컬 시간대 기준 YYYY-MM-DD를 만든다 (UTC 아님)", () => {
@@ -74,5 +74,23 @@ describe("applyFocusCycle", () => {
     const raw = [{ date: "2026-07-10", focusMinutes: 25, cycles: 1 }];
     applyFocusCycle(raw, 30, today);
     expect(raw[0]).toEqual({ date: "2026-07-10", focusMinutes: 25, cycles: 1 });
+  });
+});
+
+describe("sanitizeStats", () => {
+  test("깨진 항목은 버리고 숫자는 숫자로", () => {
+    expect(
+      sanitizeStats([null, 3, { date: "x" }, { date: "2026-12-01", focusMinutes: "25", cycles: "1" }])
+    ).toEqual([{ date: "2026-12-01", focusMinutes: 25, cycles: 1 }]);
+  });
+
+  test("배열이 아니면 빈 배열", () => {
+    expect(sanitizeStats({})).toEqual([]);
+  });
+
+  test("음수, 숫자가 아닌 값은 0", () => {
+    expect(sanitizeStats([{ date: "2026-12-01", focusMinutes: -5, cycles: "a" }])).toEqual([
+      { date: "2026-12-01", focusMinutes: 0, cycles: 0 },
+    ]);
   });
 });

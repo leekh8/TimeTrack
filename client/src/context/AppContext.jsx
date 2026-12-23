@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from "react";
-import { getDayStats, buildRecentSeries, applyFocusCycle } from "../utils/stats";
+import { getDayStats, buildRecentSeries, applyFocusCycle, sanitizeStats } from "../utils/stats";
 
 const AppContext = createContext(null);
 
@@ -8,17 +8,20 @@ const HISTORY_DAYS = 7;
 
 const readStats = () => {
   try {
-    const stats = JSON.parse(localStorage.getItem(STATS_KEY) || "[]");
-    return Array.isArray(stats) ? stats : [];
+    return sanitizeStats(JSON.parse(localStorage.getItem(STATS_KEY) || "[]"));
   } catch {
     return [];
   }
 };
 
 export const AppProvider = ({ children }) => {
-  const [darkMode, setDarkMode] = useState(
-    () => localStorage.getItem("timetrack-darkmode") === "true"
-  );
+  const [darkMode, setDarkMode] = useState(() => {
+    try {
+      return localStorage.getItem("timetrack-darkmode") === "true";
+    } catch {
+      return false;
+    }
+  });
   const [activeTask, setActiveTask] = useState(null); // { id, text } | null
   const [statsData, setStatsData] = useState(readStats); // 원본 배열 (오늘·히스토리 파생의 단일 소스)
 
@@ -35,7 +38,9 @@ export const AppProvider = ({ children }) => {
 
   useEffect(() => {
     document.body.classList.toggle("dark-mode", darkMode);
-    localStorage.setItem("timetrack-darkmode", String(darkMode));
+    try {
+      localStorage.setItem("timetrack-darkmode", String(darkMode));
+    } catch {}
   }, [darkMode]);
 
   const toggleDarkMode = () => setDarkMode((d) => !d);

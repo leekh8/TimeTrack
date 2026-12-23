@@ -4,12 +4,12 @@ import Task from "./Task";
 import "../App.css";
 import { DragDropContext, Droppable, Draggable } from "@hello-pangea/dnd";
 import { useAppContext } from "../context/AppContext";
-import { makeTaskId, reorderActiveTasks } from "../utils/tasks";
+import { makeTaskId, reorderActiveTasks, sanitizeTasks } from "../utils/tasks";
 
 const loadTasks = () => {
   try {
     const saved = localStorage.getItem("timetrack-tasks");
-    return saved ? JSON.parse(saved) : [];
+    return saved ? sanitizeTasks(JSON.parse(saved)) : [];
   } catch {
     return [];
   }
@@ -24,7 +24,11 @@ const TaskList = () => {
   const inputRef = useRef(null);
 
   useEffect(() => {
-    localStorage.setItem("timetrack-tasks", JSON.stringify(tasks));
+    try {
+      localStorage.setItem("timetrack-tasks", JSON.stringify(tasks));
+    } catch {
+      // 저장 공간 초과, 사생활 보호 모드: 화면은 계속 쓴다
+    }
   }, [tasks]);
 
   // N 키 → 할 일 입력 포커스

@@ -1,4 +1,4 @@
-import { makeTaskId, reorderActiveTasks } from "./tasks";
+import { makeTaskId, reorderActiveTasks, sanitizeTasks } from "./tasks";
 
 describe("makeTaskId", () => {
   it("같은 밀리초에 여러 번 호출해도 모두 고유하다", () => {
@@ -44,5 +44,36 @@ describe("reorderActiveTasks", () => {
 
   it("배열이 아니면 빈 배열을 반환한다", () => {
     expect(reorderActiveTasks(null, 0, 0)).toEqual([]);
+  });
+});
+
+describe("sanitizeTasks", () => {
+  it("배열이 아니면 빈 배열", () => {
+    expect(sanitizeTasks({})).toEqual([]);
+    expect(sanitizeTasks(null)).toEqual([]);
+    expect(sanitizeTasks("x")).toEqual([]);
+  });
+
+  it("모양이 틀린 항목은 버리고 completed 는 불리언으로", () => {
+    const out = sanitizeTasks([
+      { id: "a", text: "공부", completed: true },
+      { id: "b", text: 3 },
+      null,
+      { id: "c", text: "  " },
+      { id: "d", text: "운동", completed: "yes" },
+    ]);
+    expect(out).toEqual([
+      { id: "a", text: "공부", completed: true },
+      { id: "d", text: "운동", completed: false },
+    ]);
+  });
+
+  it("겹치는 id 는 새로 매긴다", () => {
+    const out = sanitizeTasks([
+      { id: "x", text: "1" },
+      { id: "x", text: "2" },
+    ]);
+    expect(out[0].id).toBe("x");
+    expect(out[1].id).not.toBe("x");
   });
 });
